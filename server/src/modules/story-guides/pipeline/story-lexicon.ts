@@ -27,6 +27,12 @@ export interface StoryLexicon {
   houseWords: readonly string[];
   /** The names checklist: capitalised runs, sentence starts, everyday words, and runs that are never names. */
   run: RegExp;
+  /**
+   * Articles and article contractions that mark the next capitalised word as a common noun, for a
+   * language that capitalises every noun (German): a run after one, or opening with one, is left
+   * off the checklist. Absent where capitals mean names.
+   */
+  determiners?: ReadonlySet<string>;
   sentenceStart: RegExp;
   lowerWord: RegExp;
   pronounRuns: ReadonlySet<string>;
@@ -47,7 +53,10 @@ export interface StoryLexicon {
   firstPersonWords: readonly string[];
   nameToken: RegExp;
   quoteEdgeChars: string;
-  /** A name word as names are compared: Spanish spells one name with and without its accents ("Cárlos", "Carlos"). */
+  /**
+   * A name word as names are compared: Spanish spells one name with and without its accents ("Cárlos",
+   * "Carlos"), German with and without its umlauts ("Müller", "Mueller").
+   */
   nameFold: (word: string) => string;
 }
 
@@ -245,7 +254,168 @@ export const SPANISH_STORY_LEXICON: StoryLexicon = {
       .normalize('NFC'),
 };
 
-const LEXICONS: Readonly<Record<string, StoryLexicon>> = { en: ENGLISH_STORY_LEXICON, es: SPANISH_STORY_LEXICON };
+// German. Every noun is capitalised, so the checklist leaves out runs after an article, and names
+// compare with umlauts and ß spelled out ("Müller", "Mueller"), as older texts and OCR write them.
+const DE_TITLES = words(
+  'herr herrn frau fräulein frl hr fr prof professor professorin doktor graf gräfin fürst fürstin herzog herzogin ' +
+    'könig königin prinz prinzessin kaiser kaiserin baron baronin freiherr freifrau ritter sankt heilige heiliger ' +
+    'onkel tante vetter cousine base oma opa großmutter großvater mutter vater bruder schwester meister meisterin ' +
+    'hauptmann oberst major leutnant kapitän der die das den dem des von vom zu zur und alte alter junge junger haus',
+);
+const DE_NAME_PREFIX_WORDS = words(
+  'kommissar kommissarin inspektor inspektorin detektiv detektivin wachtmeister polizist polizistin pfarrer pastor pater ' +
+    'bischof erzbischof kardinal richter richterin bürgermeister bürgermeisterin präsident präsidentin senator senatorin ' +
+    'minister ministerin kanzler kanzlerin direktor direktorin lehrer lehrerin arzt ärztin notar anwalt anwältin ' +
+    'kaplan abt äbtissin mein meine unser unsere kleine kleiner',
+);
+const DE_HONORIFIC_ONLY = words(
+  'majestät hoheit exzellenz durchlaucht eminenz heiligkeit gnaden euer eure ihre seine hochwürden wache wachen',
+);
+const DE_HONORIFICS = words('herr herrn frau fräulein frl hr fr dr doktor prof professor professorin onkel tante');
+const DE_FAMILY_AND_ROLE_WORDS = words(
+  'vater mutter papa mama vati mutti oma opa omi opi großmutter großvater onkel tante sohn tochter bruder schwester ' +
+    'herr frau fräulein könig königin prinz prinzessin general oberst doktor kapitän hauptmann meister meisterin ' +
+    'lehrer lehrerin professor professorin',
+);
+const DE_ROLE_ONLY = words('mami papi der die das mein meine alte alter');
+const DE_CALENDAR = words(
+  'montag dienstag mittwoch donnerstag freitag samstag sonnabend sonntag januar jänner februar feber märz april mai juni ' +
+    'juli august september oktober november dezember',
+);
+const DE_NUMBER_WORDS =
+  'null|ein|eins|eine|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|' +
+  'siebzehn|achtzehn|neunzehn|zwanzig|dreißig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig|hundert|tausend';
+const DE_KIN_WORDS = words('onkel tante oma opa omi opi großmutter großvater großtante großonkel vetter cousin cousine base muhme');
+const DE_FAMILY =
+  `v[aä]ter|m[uü]tter|eltern|elternteil|s[oö]hne?|t[oö]chter|kind(?:er)?|br[uü]der|schwestern?|geschwister|zwillinge?|` +
+  `onkel|tanten?|neffen?|nichten?|vettern?|cousinen?|ehefrau|ehemann|gatte|gattin|gemahl|gemahlin|verheiratet|heirat${WORD_CHAR}*|` +
+  `hochzeit|eheleute|ehepaar|witwer?|verlobt${WORD_CHAR}*|verlobung|braut|bräutigam|enkel${WORD_CHAR}*|` +
+  `(?:ur)?gro(?:ß|ss)(?:eltern|v[aä]ter|m[uü]tter|onkel|tanten?|neffen?|nichten?|kind(?:er)?|s[oö]hne?|t[oö]chter|mama|papa)|` +
+  `schwieger${WORD_CHAR}*|stief${WORD_CHAR}+|halbbr[uü]der|halbschwestern?|schwager|schwägerin|papa|mama|vati|mutti|` +
+  `familien?|verwandt${WORD_CHAR}*|erbe|erbin|erben|erstgeboren${WORD_CHAR}*|[aä]ltest${WORD_CHAR}*|j[uü]ngst${WORD_CHAR}*|blut`;
+const DE_KIN = '(?:gro(?:ß|ss))?(?:onkel|tante|vetter|cousin|cousine|oma|opa|omi|opi|mutter|vater)';
+const DE_POSSESSIVE_KIN =
+  `${WORD_EDGE}(?:(?:sein|ihr|mein|dein|unser|euer|eur)(?:e|em|en|er|es)?|${WORD_CHAR}+s)\\s+${DE_KIN}${WORD_EDGE}|` +
+  `${WORD_EDGE}${DE_KIN}\\s+(?:von|des|der)${WORD_EDGE}`;
+const DE_FIRST_PERSON_WORDS = ['ich', 'mich', 'mir', 'mein', 'meine', 'meinen', 'meinem', 'meiner', 'meines'];
+const DE_DETERMINERS = words(
+  'der die das den dem des ein eine einen einem einer eines kein keine keinen keinem keiner keines ' +
+    'dieser diese dieses diesen diesem jener jene jenes jenen jenem jeder jede jedes jeden jedem ' +
+    'im am zum zur vom beim ins ans aufs durchs fürs ums',
+);
+
+const DE_TITLE_SET = union(TITLES, DE_TITLES);
+const DE_HONORIFIC_SET = union(HONORIFICS, DE_HONORIFICS);
+const DE_FAMILY_SET = union(FAMILY_AND_ROLE_WORDS, DE_FAMILY_AND_ROLE_WORDS);
+
+export const GERMAN_STORY_LEXICON: StoryLexicon = {
+  language: 'de',
+  writeIn: 'German',
+  titles: DE_TITLE_SET,
+  namePrefixWords: union(NAME_PREFIX_WORDS, DE_NAME_PREFIX_WORDS),
+  honorificOnly: union(HONORIFIC_ONLY, DE_HONORIFIC_ONLY),
+  honorifics: DE_HONORIFIC_SET,
+  familyAndRoleWords: DE_FAMILY_SET,
+  roleOnly: union(EN_ROLE_ONLY, [...DE_FAMILY_AND_ROLE_WORDS, ...DE_ROLE_ONLY]),
+  calendar: union(EN_CALENDAR, DE_CALENDAR),
+  connectives: new Set(['the', 'and', 'der', 'die', 'das', 'den', 'dem', 'des', 'und']),
+  numberOnly: new RegExp(`^(?:\\d+|(?:${DE_NUMBER_WORDS})(?:(?:[- ]|und)?(?:${DE_NUMBER_WORDS}))*)$`, 'iu'),
+  houseWords: ['house', 'haus'],
+  run: capitalRun(`${EN_HONORIFIC_PREFIX}|Hr|Fr|Frl|Prof`, '\\p{Lu}'),
+  determiners: new Set(DE_DETERMINERS),
+  // German dialogue opens with „ or », and closes with “ or «.
+  sentenceStart: /(?:^|[.!?…]["”“’«»‹›]?\s+|["„“»«‹›]\s*)\n?$/u,
+  lowerWord: new RegExp(`(?<!${WORD_CHAR})\\p{Ll}[\\p{L}\\p{N}_’'-]*`, 'gu'),
+  // The polite "Sie" and its forms, and the "Du" of letters, are capitalised without naming anyone.
+  pronounRuns: new Set([
+    'Sie',
+    'Ihnen',
+    'Ihr',
+    'Ihre',
+    'Ihrem',
+    'Ihren',
+    'Ihrer',
+    'Ihres',
+    'Du',
+    'Dich',
+    'Dir',
+    'Dein',
+    'Deine',
+    'Deinem',
+    'Deinen',
+    'Deiner',
+    'Deines',
+    'Euch',
+    'Euer',
+    'Eure',
+    'Hr',
+    'Fr',
+    'Frl',
+    'Dr',
+    'Prof',
+  ]),
+  dialogue: /„[^“”]*[“”]|“[^”]*”|"[^"\n]*"|»[^«]*«|«[^»]*»/gu,
+  firstPerson: new RegExp(`${WORD_EDGE}(?:ich|mich|mir|mein|meine|meinen|meinem|meiner|meines)${WORD_EDGE}`, 'giu'),
+  thirdPerson: new RegExp(
+    `${WORD_EDGE}(?:er|sie|ihn|ihm|sein|seine|seinen|seinem|seiner|seines|ihr|ihre|ihren|ihrem|ihrer|ihres|sich)${WORD_EDGE}`,
+    'giu',
+  ),
+  narrator: new RegExp(`${WORD_EDGE}(?:the narrator|(?:der|die|des|dem|den) erzähler(?:in|s)?)${WORD_EDGE}`, 'iu'),
+  hedge: new RegExp(`${WORD_EDGE}(?:or|oder)${WORD_EDGE}`, 'iu'),
+  placeholder: new RegExp(
+    '^(?:none|unknown|n/?a|no (?:identity )?line|not (?:stated|known)|' +
+      'kein(?:e|er|es)?|nichts|unbekannt|nicht (?:bekannt|angegeben)|keine angabe|ohne angabe|k\\. ?a\\.?)$',
+    'iu',
+  ),
+  kinTitle: new RegExp(`${WORD_EDGE}(?:${[...EN_KIN_WORDS, ...DE_KIN_WORDS].map(anyCase).join('|')})\\s+\\p{Lu}`, 'u'),
+  familyWords: new RegExp(`${WORD_EDGE}(?:${EN_FAMILY}|${DE_FAMILY})${WORD_EDGE}`, 'iu'),
+  possessiveKin: new RegExp(`${EN_POSSESSIVE_KIN}|${DE_POSSESSIVE_KIN}`, 'iu'),
+  elderTitle: {
+    aunt_or_uncle_of: new RegExp(`^(?:${EN_AUNT_OR_UNCLE}|(?:gro(?:ß|ss))?(?:onkel|tante)|ohm|muhme)${WORD_EDGE}`, 'iu'),
+    grandparent_of: new RegExp(`^(?:${EN_GRANDPARENT}|oma|opa|omi|opi|gro(?:ß|ss)(?:mutter|vater|mama|papa))${WORD_EDGE}`, 'iu'),
+  },
+  tieStop: new Set([
+    ...DE_HONORIFIC_SET,
+    ...DE_FAMILY_SET,
+    'the',
+    'of',
+    'and',
+    'mr',
+    'mrs',
+    'ms',
+    'miss',
+    'der',
+    'die',
+    'das',
+    'den',
+    'dem',
+    'des',
+    'von',
+    'vom',
+    'zu',
+    'und',
+  ]),
+  firstPersonWords: DE_FIRST_PERSON_WORDS,
+  nameToken: /\p{L}[\p{L}\p{N}_']*/gu,
+  quoteEdgeChars: `${EN_QUOTE_EDGE_CHARS}„“”‚‘»«›‹`,
+  // Umlauts and ß spelled out, so "Müller" and "Mueller", "Strauß" and "Strauss" are one name.
+  nameFold: (word) =>
+    word
+      .normalize('NFC')
+      .replace(/ä/gu, 'ae')
+      .replace(/ö/gu, 'oe')
+      .replace(/ü/gu, 'ue')
+      .replace(/Ä/gu, 'Ae')
+      .replace(/Ö/gu, 'Oe')
+      .replace(/Ü/gu, 'Ue')
+      .replace(/ß/gu, 'ss'),
+};
+
+const LEXICONS: Readonly<Record<string, StoryLexicon>> = {
+  en: ENGLISH_STORY_LEXICON,
+  es: SPANISH_STORY_LEXICON,
+  de: GERMAN_STORY_LEXICON,
+};
 
 /** The lexicon for a book's language; English for one without its own. */
 export function storyLexicon(language: string | null | undefined): StoryLexicon {

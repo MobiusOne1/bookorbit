@@ -4,10 +4,11 @@ import { isNumberOnly, ownWords } from './name-text';
 import { bookFilter, dropRoleNames, nameCandidates, toldInFirstPerson, validateEntries, type RawNameEntry } from './names-step';
 import { applyReview, reviewGroups } from './review-step';
 import { syntheticNames, syntheticText } from './step-context.testing';
-import { ENGLISH_STORY_LEXICON, SPANISH_STORY_LEXICON, storyLexicon, writingIn } from './story-lexicon';
+import { ENGLISH_STORY_LEXICON, GERMAN_STORY_LEXICON, SPANISH_STORY_LEXICON, storyLexicon, writingIn } from './story-lexicon';
 import { findQuote, nameTokens } from './ties-step';
 
 const es = SPANISH_STORY_LEXICON;
+const de = GERMAN_STORY_LEXICON;
 
 function entry(name: string, aliases: string[] = [], kind = 'character'): RawNameEntry {
   return { name, aliases, kind, what: '' };
@@ -16,6 +17,7 @@ function entry(name: string, aliases: string[] = [], kind = 'character'): RawNam
 describe('story lexicon', () => {
   it('picks the lexicon by language, English for any other', () => {
     expect(storyLexicon('es')).toBe(SPANISH_STORY_LEXICON);
+    expect(storyLexicon('de')).toBe(GERMAN_STORY_LEXICON);
     expect(storyLexicon('en')).toBe(ENGLISH_STORY_LEXICON);
     expect(storyLexicon('pt')).toBe(ENGLISH_STORY_LEXICON);
     expect(storyLexicon(null)).toBe(ENGLISH_STORY_LEXICON);
@@ -140,6 +142,130 @@ describe('story lexicon', () => {
       expect(es.familyWords.test('es hermana de Pablo')).toBe(true);
       expect(es.elderTitle.aunt_or_uncle_of!.test('Tía Remedios')).toBe(true);
       expect(es.elderTitle.grandparent_of!.test('Abuela Ana')).toBe(true);
+    });
+  });
+
+  it('asks for German before the answer shape', () => {
+    const german = linesRequest([], de).system;
+    expect(german).toContain('Use the names exactly as given.\nWrite every identity line in German.\nAnswer with JSON only');
+  });
+
+  describe('German names checklist', () => {
+    it('lists names, and leaves out nouns after an article, the polite Sie and sentence openers', () => {
+      const text =
+        '„Wo ist Effi?“, fragte Frau von Briest. Die Tür stand offen, und im Garten lag der Ball.\n\n' +
+        'Effi sah Innstetten und Dr. Rummschüttel an. Sie lachte. Am Abend kam Crampas.\n\n' +
+        '„Kennen Sie Crampas?“, fragte Innstetten. Der Hund lief zu Rollo und Effi.';
+      const listed = nameCandidates(text, de);
+      expect(listed).toEqual(expect.arrayContaining(['Effi', 'Innstetten', 'Dr. Rummschüttel', 'Crampas', 'Rollo']));
+      expect(listed).not.toContain('Tür');
+      expect(listed).not.toContain('Garten');
+      expect(listed).not.toContain('Ball');
+      expect(listed).not.toContain('Hund');
+      expect(listed).not.toContain('Die Tür');
+      expect(listed).not.toContain('Sie');
+      expect(listed).not.toContain('Abend');
+    });
+
+    it('keeps the English checklist free of the German article rule', () => {
+      expect(nameCandidates('They met in the Garden. Later the Garden was quiet.')).toContain('Garden');
+    });
+  });
+
+  describe('German narration', () => {
+    const firstPerson =
+      'Ich wusste nicht, was ich tun sollte. Mein Vater sah mich von der Tür aus an, und ich senkte den Blick.\n' +
+      '„Geh nicht“, sagte er zu mir. „Morgen ist ein neuer Tag.“\n' +
+      'In jener Nacht schlief ich nicht. Ich dachte an meine Mutter und an meine Brüder, die weit weg auf mich warteten.';
+    const thirdPerson =
+      'Sie wusste nicht, was sie tun sollte. Ihr Vater sah sie von der Tür aus an, und sie senkte den Blick.\n' +
+      '„Ich gehe nicht, mein Vater“, sagte sie. „Morgen ist ein neuer Tag, und mein Leben gehört mir.“\n' +
+      'In jener Nacht schlief sie nicht. Sie dachte an ihre Mutter und an ihre Brüder, die weit weg auf sie warteten.';
+
+    it('tells first-person narration from dialogue in the first person', () => {
+      expect(toldInFirstPerson(firstPerson, de)).toBe(true);
+      expect(toldInFirstPerson(thirdPerson, de)).toBe(false);
+    });
+  });
+
+  describe('German names', () => {
+    it('drops titles, articles and particles from a name own words', () => {
+      expect(ownWords('Frau von Briest', de)).toEqual(['briest']);
+      expect(ownWords('Herr Pastor Niemeyer', de)).toEqual(['niemeyer']);
+      expect(ownWords('der alte Briest', de)).toEqual(['briest']);
+      expect(ownWords('Frau von Briest')).toEqual(['frau', 'von', 'briest']);
+    });
+
+    it('drops role words, days and articles as entries', () => {
+      const book = { title: 'Effi Briest', authors: ['Theodor Fontane'] };
+      const kept = dropRoleNames([entry('Mama'), entry('Großmutter', ['Frau von Briest'])], de);
+      expect(kept.map((item) => item.name)).toEqual(['Frau von Briest']);
+      const entries = [entry('Montag', [], 'event'), entry('Die', [], 'place'), entry('Kessin', [], 'place')];
+      expect(bookFilter(entries, book, de).map((item) => item.name)).toEqual(['Kessin']);
+      expect(isNumberOnly('Dreiundzwanzig', de.numberOnly)).toBe(true);
+      expect(isNumberOnly('Zweihundert', de.numberOnly)).toBe(true);
+      expect(isNumberOnly('Innstetten', de.numberOnly)).toBe(false);
+    });
+
+    it('compares names with umlauts and ß spelled out', () => {
+      expect(ownWords('Müller', de)).toEqual(ownWords('Mueller', de));
+      expect(ownWords('Strauß', de)).toEqual(['strauss']);
+      expect(ownWords('Müller')).toEqual(['müller']);
+    });
+
+    it('lets the review join one person spelled with and without umlauts', () => {
+      const text = syntheticText([['Jörg Müller leitete die Mühle.'], ['Joerg Mueller kam nach Hause.']]);
+      const names = syntheticNames(text, { c1p1: [['Jörg Müller']], c2p1: [['Joerg Mueller']] });
+      const merge = mergeNames(text.passages, names, de);
+      const groups = reviewGroups([{ ids: merge.entities.map((entity) => entity.id) }], merge, text);
+      const german = applyReview(groups, merge, text, de);
+      expect(german.blocked).toEqual([]);
+      expect(german.cast).toHaveLength(1);
+    });
+
+    it('keeps a title and surname alias only for the person with that surname', () => {
+      const text = 'Geert von Innstetten kam an. Herr von Innstetten und Herr Gieshübler sprachen.';
+      const [kept] = validateEntries([entry('Geert von Innstetten', ['Herr von Innstetten', 'Herr Gieshübler'])], text, de);
+      expect(kept.aliases).toEqual(['Herr von Innstetten']);
+    });
+  });
+
+  describe('German lines', () => {
+    const names: LineNames = { later: [], visible: [], lexicon: de };
+
+    it('refuses a hedge and "the narrator" in German', () => {
+      expect(lineProblem('Schwester oder Cousine von Effi', names)?.reason).toBe('hedged');
+      expect(lineProblem('Freundin der Erzählerin', names)?.reason).toBe('narrator');
+      expect(lineProblem('Schwester von Effi, lebt in Kessin', names)).toBeNull();
+    });
+
+    it('treats German placeholders as no line', () => {
+      expect(isPlaceholder('Keine', de)).toBe(true);
+      expect(isPlaceholder('Unbekannt.', de)).toBe(true);
+      expect(isPlaceholder('Keine')).toBe(false);
+    });
+  });
+
+  describe('German ties', () => {
+    it('reads umlauts in names and leaves out titles and family words', () => {
+      expect([...nameTokens(['Jörg', 'Frau von Briest', 'Tante Therese'], de)]).toEqual(['jörg', 'briest', 'therese']);
+    });
+
+    it('finds a quote whatever German quotation marks edge it', () => {
+      const text = '„Wo ist meine Schwester?“, fragte Effi.';
+      expect(findQuote('Wo ist meine Schwester?', text, de)).not.toBeNull();
+      expect(findQuote('»Wo ist meine Schwester?«', text, de)).not.toBeNull();
+    });
+
+    it('treats a possessive before a German kin word as kinship', () => {
+      expect(de.kinTitle.test('die Tante Therese kam')).toBe(true);
+      expect(de.possessiveKin.test('ihre Tante Therese')).toBe(true);
+      expect(de.possessiveKin.test('Effis Tante')).toBe(true);
+      expect(de.possessiveKin.test('die Tante von Effi')).toBe(true);
+      expect(de.familyWords.test('ist die Schwester von Effi')).toBe(true);
+      expect(de.familyWords.test('ein großartiger Abend')).toBe(false);
+      expect(de.elderTitle.aunt_or_uncle_of!.test('Tante Therese')).toBe(true);
+      expect(de.elderTitle.grandparent_of!.test('Großmutter Briest')).toBe(true);
     });
   });
 });

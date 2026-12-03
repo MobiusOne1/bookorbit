@@ -79,6 +79,17 @@ export interface NamesAnswer {
 }
 
 /**
+ * In a language that capitalises every noun, a run after an article ("die Tür", "im Haus") or opening
+ * with one ("Die Tür" at a sentence start) is a common noun, not a name.
+ */
+function afterDeterminer(run: string, before: string, determiners: ReadonlySet<string>): boolean {
+  const previous = /(\p{L}+)\s+$/u.exec(before)?.[1];
+  if (previous && determiners.has(previous.toLowerCase())) return true;
+  const words = splitWords(run);
+  return words.length >= 2 && determiners.has(words[0].toLowerCase());
+}
+
+/**
  * The checklist sent with a passage: capitalised runs, kept when one appears mid-sentence, or twice
  * and not as an everyday word. A run that opens a sentence with an everyday word ("The Strand") also
  * lists its tail ("Strand").
@@ -89,6 +100,7 @@ export function nameCandidates(text: string, lexicon: StoryLexicon = ENGLISH_STO
     for (const match of paragraph.matchAll(lexicon.run)) {
       const run = match[0].replace(/[’']s?$/u, '').trim();
       if (lexicon.pronounRuns.has(run)) continue;
+      if (lexicon.determiners && afterDeterminer(run, paragraph.slice(0, match.index), lexicon.determiners)) continue;
       const start = lexicon.sentenceStart.test(paragraph.slice(0, match.index));
       let seen = runs.get(run);
       if (!seen) runs.set(run, (seen = [0, 0]));

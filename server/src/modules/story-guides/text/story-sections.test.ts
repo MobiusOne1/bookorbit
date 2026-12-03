@@ -8,6 +8,27 @@ describe('matter titles', () => {
     },
   );
 
+  it.each([
+    'Inhalt',
+    'INHALTSVERZEICHNIS',
+    'Inhaltsübersicht',
+    'Widmung',
+    'Danksagung',
+    'Über den Autor',
+    'Über die Autorin',
+    'Anmerkungen',
+    'Glossar',
+    'Personenverzeichnis',
+    'Vom selben Autor',
+    'Leseprobe',
+  ])('reads the German %j as front or back matter', (title) => {
+    expect(isMatterTitle(title)).toBe(true);
+  });
+
+  it.each(['Kapitel 1', 'Erstes Kapitel', 'Prolog', 'Epilog', 'Vorwort', 'Der Schimmelreiter'])('reads the German %j as story', (title) => {
+    expect(isMatterTitle(title)).toBe(false);
+  });
+
   it.each(['Capítulo I', 'I. Perdido', 'Prólogo', 'Epílogo', 'La Nela', 'Prefacio'])('reads %j as story', (title) => {
     expect(isMatterTitle(title)).toBe(false);
   });

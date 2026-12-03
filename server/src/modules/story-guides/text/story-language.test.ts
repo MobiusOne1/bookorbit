@@ -19,6 +19,11 @@ const spanish = [
     'Él tenía miedo de lo que diría su padre, pero ella sabía que la carta había llegado por una razón. ' +
     'En la casa, las ventanas estaban abiertas y el viento pasaba sobre la mesa donde habíamos dejado los libros. ',
 ].map((text) => text.repeat(30));
+const german = [
+  'Der Morgen war klar und die Stadt schlief noch. Sie ging mit ihrem Bruder durch die Straße, und sie sprachen nicht. ' +
+    'Er hatte Angst vor dem, was der Vater sagen würde, aber sie wusste, dass der Brief aus einem Grund gekommen war. ' +
+    'Im Haus waren die Fenster offen, und der Wind ging über den Tisch, auf dem wir die Bücher gelassen hatten. ',
+].map((text) => text.repeat(30));
 const russian = ['Утро было ясным, и город ещё спал. Она шла по улице со своим братом, и они молчали. '.repeat(60)];
 
 describe('story language', () => {
@@ -45,10 +50,11 @@ describe('story language', () => {
     expect(normaliseLanguage(value)).toBe(code);
   });
 
-  it('tells English, French and Spanish text apart by common words', () => {
+  it('tells English, French, Spanish and German text apart by common words', () => {
     expect(detectLanguage(english)).toBe('en');
     expect(detectLanguage(french)).toBe('fr');
     expect(detectLanguage(spanish)).toBe('es');
+    expect(detectLanguage(german)).toBe('de');
     expect(detectLanguage(russian)).toBeNull();
     expect(detectLanguage(['too short'])).toBeNull();
   });
@@ -58,6 +64,8 @@ describe('story language', () => {
     expect(storyLanguage(['und', 'English'], english)).toBe('en');
     expect(storyLanguage(['en'], ['short'])).toBe('en');
     expect(storyLanguage(['es-MX'], spanish)).toBe('es');
+    expect(storyLanguage(['de-AT'], german)).toBe('de');
+    expect(storyLanguage(['Deutsch'], german)).toBe('de');
     expect(storyLanguage(['ru'], russian)).toBe('ru');
   });
 
@@ -65,6 +73,7 @@ describe('story language', () => {
     expect(storyLanguage([], english)).toBe('en');
     expect(storyLanguage(['und'], english)).toBe('en');
     expect(storyLanguage([], spanish)).toBe('es');
+    expect(storyLanguage([], german)).toBe('de');
     expect(storyLanguage([], ['short'])).toBe('und');
   });
 
@@ -72,12 +81,14 @@ describe('story language', () => {
     expect(storyLanguage(['fr'], english)).toBe('en');
     expect(storyLanguage(['en'], french)).toBe('fr');
     expect(storyLanguage(['en'], spanish)).toBe('es');
+    expect(storyLanguage(['en'], german)).toBe('de');
     expect(storyLanguage(['en'], russian)).toBe('und');
   });
 
-  it('builds guides in English and Spanish only', () => {
+  it('builds guides in English, Spanish and German only', () => {
     expect(isStoryGuideLanguage('en')).toBe(true);
     expect(isStoryGuideLanguage('es')).toBe(true);
+    expect(isStoryGuideLanguage('de')).toBe(true);
     expect(isStoryGuideLanguage('fr')).toBe(false);
     expect(isStoryGuideLanguage('pt')).toBe(false);
     expect(isStoryGuideLanguage('und')).toBe(false);

@@ -114,6 +114,14 @@ describe('estimateStoryGuide', () => {
     expect(spanish.words).toBe(english.words);
   });
 
+  it('cuts German into more passages and more tokens than English of the same word count', () => {
+    const english = estimateStoryGuide({ sections, steps: ALL_STEPS, prices: PRICES, rates: RATES });
+    const german = estimateStoryGuide({ sections, language: 'de', steps: ALL_STEPS, prices: PRICES, rates: RATES });
+    expect(estimatedPassages(sections, 'de')).toBeGreaterThan(passages);
+    expect(german.cost!).toBeGreaterThan(english.cost!);
+    expect(german.words).toBe(english.words);
+  });
+
   it('leaves the time unknown when a step that runs has no learned speed, and still prices it', () => {
     const unknown = estimateStoryGuide({ sections, steps: ALL_STEPS, prices: PRICES, rates: { ...RATES, ties: null } });
     expect(unknown.minutes).toBeNull();
