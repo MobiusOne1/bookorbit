@@ -283,16 +283,16 @@ describe('story lexicon', () => {
 
 describe('German summaries and profiles', () => {
   const english =
-    'Kip works as a barista at the smoothie shop and still lives with his parents, while he dreams of a career in history.';
+    'Paul works as a waiter at the harbour cafe and still lives with his parents, while he dreams of a career at sea.';
   const german =
-    'Kip arbeitet als Barista im Smoothie-Laden und wohnt noch bei seinen Eltern, während er von einer Laufbahn in der Geschichte träumt.';
+    'Paul arbeitet als Kellner im Hafencafé und wohnt noch bei seinen Eltern, während er von einer Laufbahn auf See träumt.';
   const names: LineNames = { later: [], visible: [], lexicon: de };
 
   it('asks for German in the prompts and the rewrites', () => {
-    expect(summariesRequest('Kip lachte.', null, de).system).toContain('Write the summary in German.');
+    expect(summariesRequest('Paul lachte.', null, de).system).toContain('Write the summary in German.');
     expect(summariesRewriteRequest(english, 'is in English, not German', de).system).toContain('Write the summary in German.');
     expect(summariesRewriteRequest(english, 'is in English, not German', de).system).not.toContain('Keep the language');
-    expect(profilesRequest('Kip lachte.', [], de).system).toContain('Write every profile in German.');
+    expect(profilesRequest('Paul lachte.', [], de).system).toContain('Write every profile in German.');
     expect(profilesRewriteRequest([], de).system).toContain('Write every profile in German.');
   });
 
@@ -330,9 +330,9 @@ describe('German possessives in names', () => {
   const entry = (name: string, aliases: string[] = []): RawNameEntry => ({ name, aliases, kind: 'character', what: '' });
 
   it('drops the possessive forms of an entry\'s own names', () => {
-    const text = 'Edward Cullen sah sie an. Edwards Augen waren schwarz. Edward Cullens Volvo stand dort.';
-    const [checked] = validateEntries([entry('Edward', ['Edwards', 'Edward Cullens', 'Edward Cullen'])], text, de);
-    expect(checked.aliases).toEqual(['Edward Cullen']);
+    const text = 'Lukas Brandt sah sie an. Brandts Hund bellte. Lukas Brandts Wagen stand vor dem Haus.';
+    const [checked] = validateEntries([entry('Brandt', ['Brandts', 'Lukas Brandts', 'Lukas Brandt'])], text, de);
+    expect(checked.aliases).toEqual(['Lukas Brandt']);
   });
 
   it('turns a possessive name into the name when the passage uses that too', () => {
@@ -341,15 +341,15 @@ describe('German possessives in names', () => {
   });
 
   it('keeps a family named in the plural', () => {
-    const [checked] = validateEntries([entry('Cullens')], 'Die Cullens kamen spät. Edward Cullen lachte.', de);
-    expect(checked.name).toBe('Cullens');
+    const [checked] = validateEntries([entry('Brandts')], 'Die Brandts kamen spät. Lukas Brandt lachte.', de);
+    expect(checked.name).toBe('Brandts');
   });
 
   it('joins a name to the person first met only as its possessive', () => {
-    const text = syntheticText([['Charlie mochte Harry Clearwaters Fisch.'], ['Harry Clearwater kam zu Besuch.']]);
-    const names = syntheticNames(text, { c1p1: [['Charlie'], ['Harry Clearwaters']], c2p1: [['Harry Clearwater']] });
+    const text = syntheticText([['Paul mochte Anna Webers Kuchen.'], ['Anna Weber kam zu Besuch.']]);
+    const names = syntheticNames(text, { c1p1: [['Paul'], ['Anna Webers']], c2p1: [['Anna Weber']] });
     const merge = mergeNames(text.passages, names, de);
-    const harry = merge.entities.filter((entity) => entity.name.startsWith('Harry'));
-    expect(harry.map((entity) => entity.name)).toEqual(['Harry Clearwater']);
+    const anna = merge.entities.filter((entity) => entity.name.startsWith('Anna'));
+    expect(anna.map((entity) => entity.name)).toEqual(['Anna Weber']);
   });
 });

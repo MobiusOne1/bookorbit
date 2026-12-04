@@ -91,9 +91,9 @@ function afterDeterminer(run: string, before: string, determiners: ReadonlySet<s
 
 /**
  * An entry without the bare-s possessives of its own names, for a language that makes them so:
- * "Edwards" goes when "Edward" is a name of the entry, and a name such as "Anna Webers" becomes
+ * "Pauls" goes when "Paul" is a name of the entry, and a name such as "Anna Webers" becomes
  * "Anna Weber" when the passage uses that too. A family named in the plural keeps its "s": it
- * follows an article somewhere in the passage ("die Cullens").
+ * follows an article somewhere in the passage ("die Brandts").
  */
 function withoutPossessives(source: RawNameEntry, text: string, lexicon: StoryLexicon): RawNameEntry {
   const determiners = lexicon.determiners ?? new Set<string>();

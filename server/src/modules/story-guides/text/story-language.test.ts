@@ -97,7 +97,7 @@ describe('story language', () => {
 });
 
 describe('readsAsEnglish', () => {
-  const english = 'Scott travels with the team on a road trip, and he thinks about his feelings for Kip while they are away.';
+  const english = 'Paul travels with the team on a long trip, and he thinks about his feelings for Anna while they are away.';
 
   it('flags an English text written for a German or Spanish book', () => {
     expect(readsAsEnglish(english, 'de')).toBe(true);
@@ -105,8 +105,8 @@ describe('readsAsEnglish', () => {
   });
 
   it('passes German and Spanish texts, short texts and English books', () => {
-    expect(readsAsEnglish('Scott reist mit dem Team zu Auswärtsspielen und denkt an Kip, der in Brooklyn auf ihn wartet.', 'de')).toBe(false);
-    expect(readsAsEnglish('Scott viaja con el equipo y piensa en Kip, que lo espera en Brooklyn durante dos semanas.', 'es')).toBe(false);
+    expect(readsAsEnglish('Paul reist mit dem Team zu Auswärtsspielen und denkt an Anna, die in Hamburg auf ihn wartet.', 'de')).toBe(false);
+    expect(readsAsEnglish('Pablo viaja con el equipo y piensa en Ana, que lo espera en Sevilla durante dos semanas.', 'es')).toBe(false);
     expect(readsAsEnglish('Kellner in der Bar.', 'de')).toBe(false);
     expect(readsAsEnglish(english, 'en')).toBe(false);
   });
