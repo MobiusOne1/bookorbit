@@ -325,3 +325,31 @@ describe('German names', () => {
     expect(namesRequest({ title: 'X', authors: [] }, 'Jeff drove.').system).toBe(NAMES_SYSTEM);
   });
 });
+
+describe('German possessives in names', () => {
+  const entry = (name: string, aliases: string[] = []): RawNameEntry => ({ name, aliases, kind: 'character', what: '' });
+
+  it('drops the possessive forms of an entry\'s own names', () => {
+    const text = 'Edward Cullen sah sie an. Edwards Augen waren schwarz. Edward Cullens Volvo stand dort.';
+    const [checked] = validateEntries([entry('Edward', ['Edwards', 'Edward Cullens', 'Edward Cullen'])], text, de);
+    expect(checked.aliases).toEqual(['Edward Cullen']);
+  });
+
+  it('turns a possessive name into the name when the passage uses that too', () => {
+    const [checked] = validateEntries([entry('Anna Webers')], 'Sie stand vor Anna Webers Haus. Dann kam Anna Weber heraus.', de);
+    expect(checked.name).toBe('Anna Weber');
+  });
+
+  it('keeps a family named in the plural', () => {
+    const [checked] = validateEntries([entry('Cullens')], 'Die Cullens kamen spät. Edward Cullen lachte.', de);
+    expect(checked.name).toBe('Cullens');
+  });
+
+  it('joins a name to the person first met only as its possessive', () => {
+    const text = syntheticText([['Charlie mochte Harry Clearwaters Fisch.'], ['Harry Clearwater kam zu Besuch.']]);
+    const names = syntheticNames(text, { c1p1: [['Charlie'], ['Harry Clearwaters']], c2p1: [['Harry Clearwater']] });
+    const merge = mergeNames(text.passages, names, de);
+    const harry = merge.entities.filter((entity) => entity.name.startsWith('Harry'));
+    expect(harry.map((entity) => entity.name)).toEqual(['Harry Clearwater']);
+  });
+});

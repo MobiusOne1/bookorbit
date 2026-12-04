@@ -72,6 +72,15 @@ export function mergeNames(
           if (namesConflict(own, theirs.length > 0 ? theirs : own)) target = undefined;
         }
       }
+      if (target === undefined && lexicon.possessiveS && entry.kind === 'character') {
+        // A name first met only as a possessive ("Anna Webers Haus") is the same person as the name.
+        const possessive = byName.get(`${nameKey(entry.name)}s`);
+        if (possessive !== undefined && person(possessive)) {
+          target = possessive;
+          entities[possessive].name = entry.name;
+          byName.set(nameKey(entry.name), possessive);
+        }
+      }
       if (target === undefined && entry.kind === 'group') target = houseOf(nameKey(entry.name), byName, byAlias, groupOnly, lexicon.houseWords);
       if (target === undefined) {
         target = entities.length;

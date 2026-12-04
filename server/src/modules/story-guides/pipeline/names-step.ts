@@ -90,6 +90,35 @@ function afterDeterminer(run: string, before: string, determiners: ReadonlySet<s
 }
 
 /**
+ * An entry without the bare-s possessives of its own names, for a language that makes them so:
+ * "Edwards" goes when "Edward" is a name of the entry, and a name such as "Anna Webers" becomes
+ * "Anna Weber" when the passage uses that too. A family named in the plural keeps its "s": it
+ * follows an article somewhere in the passage ("die Cullens").
+ */
+function withoutPossessives(source: RawNameEntry, text: string, lexicon: StoryLexicon): RawNameEntry {
+  const determiners = lexicon.determiners ?? new Set<string>();
+  const plural = (name: string) =>
+    [...text.matchAll(new RegExp(`(\\p{L}+)\\s+${escapeRegExp(name)}(?!\\p{L})`, 'gu'))].some((match) =>
+      determiners.has(match[1].toLowerCase()),
+    );
+  const inText = (name: string) => new RegExp(`(?<!\\p{L})${escapeRegExp(name)}(?!\\p{L})`, 'u').test(text);
+  const base = (name: string) => (name.length >= 4 && name.endsWith('s') && !plural(name) ? name.slice(0, -1) : null);
+  const own = new Set([source.name, ...source.aliases]);
+  let name = source.name;
+  const stem = base(name);
+  if (stem && inText(stem)) name = stem;
+  const aliases = source.aliases.filter((alias) => {
+    const aliasStem = base(alias);
+    return !(aliasStem && (own.has(aliasStem) || aliasStem === name));
+  });
+  return { ...source, name, aliases: aliases.filter((alias) => alias !== name) };
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
  * Counts "Annas" and "Annas Zimmer" as "Anna" when "Anna" is a run of its own, for a language whose
  * possessive is a bare "s".
  */
@@ -198,7 +227,7 @@ export function validateEntries(
   const present = (name: string) => inText.includes(name.replace(/’/g, "'"));
   const checked: RawNameEntry[] = [];
   for (const source of entries) {
-    const entry = { ...source, aliases: [...source.aliases] };
+    const entry = lexicon.possessiveS ? withoutPossessives(source, inText, lexicon) : { ...source, aliases: [...source.aliases] };
     const kept: string[] = [];
     for (const alias of entry.aliases) {
       const parts = splitWords(alias);
