@@ -189,7 +189,7 @@ export interface StoryDroppedProfile extends StoryLineChange {
   reason: StoryProfileDropReason;
 }
 
-export type StoryProfileDropReason = 'names-later-entity' | 'too-long' | 'narrator';
+export type StoryProfileDropReason = 'names-later-entity' | 'too-long' | 'narrator' | 'wrong-language';
 
 /** `profiles`: one per unit of the `lines` step, in order. A profile is kept in a `StoryLineChange`. */
 export interface StoryProfilesResult {
@@ -201,7 +201,7 @@ export interface StoryProfilesResult {
   rewritten: number;
 }
 
-export type StorySummaryDropReason = 'names-later-entity' | 'too-long';
+export type StorySummaryDropReason = 'names-later-entity' | 'too-long' | 'wrong-language';
 
 /** `summaries`: one per unit of the `lines` step, in order. */
 export interface StorySummaryResult {

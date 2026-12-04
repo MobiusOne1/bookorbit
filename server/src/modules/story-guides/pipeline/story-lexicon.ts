@@ -33,6 +33,13 @@ export interface StoryLexicon {
    * off the checklist. Absent where capitals mean names.
    */
   determiners?: ReadonlySet<string>;
+  /**
+   * A possessive made with a bare "s" (German "Annas Zimmer"): on the checklist a run whose first
+   * word is another run plus "s" counts as that run. Absent where the possessive has an apostrophe.
+   */
+  possessiveS?: boolean;
+  /** Added to the names prompt for what a language does that the English prompt does not cover. */
+  namesNote?: string;
   sentenceStart: RegExp;
   lowerWord: RegExp;
   pronounRuns: ReadonlySet<string>;
@@ -323,6 +330,12 @@ export const GERMAN_STORY_LEXICON: StoryLexicon = {
   houseWords: ['house', 'haus'],
   run: capitalRun(`${EN_HONORIFIC_PREFIX}|Hr|Fr|Frl|Prof`, '\\p{Lu}'),
   determiners: new Set(DE_DETERMINERS),
+  possessiveS: true,
+  namesNote:
+    'The chapter is in German. German marks a possessive with a bare "s": in "Annas Zimmer" or "Pauls Vater" the name is Anna or ' +
+    'Paul, so write down Anna or Paul, never "Annas", "Pauls" or the whole phrase, and never as an alias. German capitalises every ' +
+    'noun, so a capitalised word such as "Zimmer", "Augen", "Vater" or "Wohnung" is not a name, and neither is a phrase that joins ' +
+    'a name to one ("Pauls Wohnung"). A preposition before a name ("In Berlin") is not part of it.',
   // German dialogue opens with „ or », and closes with “ or «.
   sentenceStart: /(?:^|[.!?…]["”“’«»‹›]?\s+|["„“»«‹›]\s*)\n?$/u,
   lowerWord: new RegExp(`(?<!${WORD_CHAR})\\p{Ll}[\\p{L}\\p{N}_’'-]*`, 'gu'),

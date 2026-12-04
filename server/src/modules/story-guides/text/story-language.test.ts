@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { gunzipSync } from 'zlib';
 
-import { detectLanguage, isStoryGuideLanguage, normaliseLanguage, storyLanguage } from './story-language';
+import { detectLanguage, isStoryGuideLanguage, normaliseLanguage, readsAsEnglish, storyLanguage } from './story-language';
 
 const fixture = JSON.parse(
   gunzipSync(readFileSync(join(__dirname, '..', 'test-fixtures', 'expected', 'a-study-in-scarlet.epub.json.gz'))).toString('utf8'),
@@ -93,5 +93,21 @@ describe('story language', () => {
     expect(isStoryGuideLanguage('pt')).toBe(false);
     expect(isStoryGuideLanguage('und')).toBe(false);
     expect(isStoryGuideLanguage(null)).toBe(false);
+  });
+});
+
+describe('readsAsEnglish', () => {
+  const english = 'Scott travels with the team on a road trip, and he thinks about his feelings for Kip while they are away.';
+
+  it('flags an English text written for a German or Spanish book', () => {
+    expect(readsAsEnglish(english, 'de')).toBe(true);
+    expect(readsAsEnglish(english, 'es')).toBe(true);
+  });
+
+  it('passes German and Spanish texts, short texts and English books', () => {
+    expect(readsAsEnglish('Scott reist mit dem Team zu Auswärtsspielen und denkt an Kip, der in Brooklyn auf ihn wartet.', 'de')).toBe(false);
+    expect(readsAsEnglish('Scott viaja con el equipo y piensa en Kip, que lo espera en Brooklyn durante dos semanas.', 'es')).toBe(false);
+    expect(readsAsEnglish('Kellner in der Bar.', 'de')).toBe(false);
+    expect(readsAsEnglish(english, 'en')).toBe(false);
   });
 });

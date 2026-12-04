@@ -1,9 +1,20 @@
 import { LINES_SYSTEM, isPlaceholder, lineProblem, linesRequest, type LineNames } from './lines-step';
 import { mergeNames } from './merge-step';
 import { isNumberOnly, ownWords } from './name-text';
-import { bookFilter, dropRoleNames, nameCandidates, toldInFirstPerson, validateEntries, type RawNameEntry } from './names-step';
+import {
+  NAMES_SYSTEM,
+  bookFilter,
+  dropRoleNames,
+  nameCandidates,
+  namesRequest,
+  toldInFirstPerson,
+  validateEntries,
+  type RawNameEntry,
+} from './names-step';
+import { profileProblem, profilesRequest, profilesRewriteRequest } from './profiles-step';
 import { applyReview, reviewGroups } from './review-step';
 import { syntheticNames, syntheticText } from './step-context.testing';
+import { summariesRequest, summariesRewriteRequest, summaryProblem } from './summaries-step';
 import { ENGLISH_STORY_LEXICON, GERMAN_STORY_LEXICON, SPANISH_STORY_LEXICON, storyLexicon, writingIn } from './story-lexicon';
 import { findQuote, nameTokens } from './ties-step';
 
@@ -267,5 +278,49 @@ describe('story lexicon', () => {
       expect(de.elderTitle.aunt_or_uncle_of!.test('Tante Therese')).toBe(true);
       expect(de.elderTitle.grandparent_of!.test('Großmutter Briest')).toBe(true);
     });
+  });
+});
+
+describe('German summaries and profiles', () => {
+  const english =
+    'Kip works as a barista at the smoothie shop and still lives with his parents, while he dreams of a career in history.';
+  const german =
+    'Kip arbeitet als Barista im Smoothie-Laden und wohnt noch bei seinen Eltern, während er von einer Laufbahn in der Geschichte träumt.';
+  const names: LineNames = { later: [], visible: [], lexicon: de };
+
+  it('asks for German in the prompts and the rewrites', () => {
+    expect(summariesRequest('Kip lachte.', null, de).system).toContain('Write the summary in German.');
+    expect(summariesRewriteRequest(english, 'is in English, not German', de).system).toContain('Write the summary in German.');
+    expect(summariesRewriteRequest(english, 'is in English, not German', de).system).not.toContain('Keep the language');
+    expect(profilesRequest('Kip lachte.', [], de).system).toContain('Write every profile in German.');
+    expect(profilesRewriteRequest([], de).system).toContain('Write every profile in German.');
+  });
+
+  it('sends a summary or profile written in English back for a rewrite', () => {
+    expect(summaryProblem(english, names)).toEqual({ reason: 'wrong-language', detail: 'is in English, not German' });
+    expect(summaryProblem(german, names)).toBeNull();
+    expect(profileProblem(english, names)?.reason).toBe('wrong-language');
+    expect(profileProblem(german, names)).toBeNull();
+  });
+
+  it('leaves English books alone', () => {
+    expect(summaryProblem(english, { later: [], visible: [] })).toBeNull();
+  });
+});
+
+describe('German names', () => {
+  it('counts a bare-s possessive as the name on the checklist', () => {
+    const text = 'Paul kam spät. Er sah Pauls Wohnung und dachte an Pauls Vater. Später rief Anna an.';
+    const candidates = nameCandidates(text, de);
+    expect(candidates).toContain('Paul');
+    expect(candidates).not.toContain('Pauls Wohnung');
+    expect(candidates).not.toContain('Pauls Vater');
+  });
+
+  it('tells the model about the possessive and capitalised nouns', () => {
+    const request = namesRequest({ title: 'Effi Briest', authors: [] }, 'Effi lachte.', de);
+    expect(request.system.startsWith(NAMES_SYSTEM)).toBe(true);
+    expect(request.system).toContain('Annas Zimmer');
+    expect(namesRequest({ title: 'X', authors: [] }, 'Jeff drove.').system).toBe(NAMES_SYSTEM);
   });
 });

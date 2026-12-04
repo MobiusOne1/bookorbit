@@ -90,6 +90,22 @@ function afterDeterminer(run: string, before: string, determiners: ReadonlySet<s
 }
 
 /**
+ * Counts "Annas" and "Annas Zimmer" as "Anna" when "Anna" is a run of its own, for a language whose
+ * possessive is a bare "s".
+ */
+function foldPossessives(runs: Map<string, [number, number]>): void {
+  for (const [run, seen] of [...runs.entries()]) {
+    const first = splitWords(run)[0];
+    if (!first || first.length < 3 || !first.endsWith('s')) continue;
+    const stem = runs.get(first.slice(0, -1));
+    if (!stem || stem === seen) continue;
+    stem[0] += seen[0];
+    stem[1] += seen[1];
+    runs.delete(run);
+  }
+}
+
+/**
  * The checklist sent with a passage: capitalised runs, kept when one appears mid-sentence, or twice
  * and not as an everyday word. A run that opens a sentence with an everyday word ("The Strand") also
  * lists its tail ("Strand").
@@ -108,6 +124,7 @@ export function nameCandidates(text: string, lexicon: StoryLexicon = ENGLISH_STO
       seen[1] += start ? 0 : 1;
     }
   }
+  if (lexicon.possessiveS) foldPossessives(runs);
   const lower = new Set(text.match(lexicon.lowerWord) ?? []);
   for (const [run, seen] of [...runs.entries()]) {
     const [count, mid] = seen;
@@ -145,7 +162,8 @@ export function namesRequest(book: NamesBook, text: string, lexicon: StoryLexico
   const by = book.authors.filter((author) => author.trim()).join(' and ');
   const user =
     `Book: ${book.title}${by ? `, by ${by}` : ''}\n\nChapter:\n` + text + '\n\nChecklist:\n' + nameCandidates(text, lexicon).join('\n') + NAMES_SHAPE;
-  return { system: NAMES_SYSTEM, user, maxOutputTokens: NAMES_MAX_OUTPUT_TOKENS, effort: 'medium' };
+  const system = lexicon.namesNote ? `${NAMES_SYSTEM}\n\n${lexicon.namesNote}` : NAMES_SYSTEM;
+  return { system, user, maxOutputTokens: NAMES_MAX_OUTPUT_TOKENS, effort: 'medium' };
 }
 
 /** The answer's narrator and entries, or null when it has no list of entries. */

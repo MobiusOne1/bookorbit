@@ -2,7 +2,8 @@ import type { AiRunContext, AiStep, AiStepContext, AiStepRequest } from '../../a
 import { hashOf } from '../../ai-jobs/ai-fingerprint';
 import { askForJson, parseJsonReply } from './json-reply';
 import { isPlaceholder, laterNames, linesUnits, namedLater, type LineNames, type LinesUnit } from './lines-step';
-import { storyLexicon } from './story-lexicon';
+import { readsAsEnglish } from '../text/story-language';
+import { ENGLISH_STORY_LEXICON, storyLexicon, writingIn, type StoryLexicon } from './story-lexicon';
 import { splitWords } from './name-text';
 import { unitText } from './profiles-step';
 import { mergeResult, textResult } from './step-context';
@@ -46,9 +47,23 @@ export function summariesUser(chapter: string, previous: string | null): string 
   return `${before}<chapter>\n${chapter}\n</chapter>`;
 }
 
-export function summariesRequest(chapter: string, previous: string | null): AiStepRequest {
+/**
+ * The prompt in the book's language: "the language of the chapter" alone left a small model writing
+ * some German summaries in English.
+ */
+export function summariesSystem(lexicon: StoryLexicon = ENGLISH_STORY_LEXICON): string {
+  return writingIn(SUMMARIES_SYSTEM, lexicon, 'the summary');
+}
+
+/** The rewrite in the book's language, which also turns a summary written in the wrong language into it. */
+export function summariesRewriteSystem(lexicon: StoryLexicon = ENGLISH_STORY_LEXICON): string {
+  if (!lexicon.writeIn) return SUMMARIES_REWRITE_SYSTEM;
+  return writingIn(SUMMARIES_REWRITE_SYSTEM.replace(' Keep the language of the summary.\n', '\n'), lexicon, 'the summary');
+}
+
+export function summariesRequest(chapter: string, previous: string | null, lexicon: StoryLexicon = ENGLISH_STORY_LEXICON): AiStepRequest {
   return {
-    system: SUMMARIES_SYSTEM,
+    system: summariesSystem(lexicon),
     user: summariesUser(chapter, previous),
     schema: SUMMARIES_SCHEMA,
     maxOutputTokens: SUMMARIES_MAX_OUTPUT_TOKENS,
@@ -70,13 +85,17 @@ export function summaryProblem(summary: string, names: LineNames): { reason: Sto
   const named = namedLater(summary, names);
   if (named.length > 0) return { reason: 'names-later-entity', detail: `names ${named.join(', ')}, not introduced yet` };
   if (splitWords(summary).length > SUMMARY_MAX_WORDS) return { reason: 'too-long', detail: `is longer than ${SUMMARY_WORDS} words` };
+  const lexicon = names.lexicon ?? ENGLISH_STORY_LEXICON;
+  if (lexicon.writeIn && readsAsEnglish(summary, lexicon.language)) {
+    return { reason: 'wrong-language', detail: `is in English, not ${lexicon.writeIn}` };
+  }
   return null;
 }
 
 /** The one rewrite of a summary that failed a check. It needs no chapter: it only cuts or renames. */
-export function summariesRewriteRequest(summary: string, detail: string): AiStepRequest {
+export function summariesRewriteRequest(summary: string, detail: string, lexicon: StoryLexicon = ENGLISH_STORY_LEXICON): AiStepRequest {
   return {
-    system: SUMMARIES_REWRITE_SYSTEM,
+    system: summariesRewriteSystem(lexicon),
     user: `"${summary}" (${detail})`,
     schema: SUMMARIES_SCHEMA,
     maxOutputTokens: SUMMARIES_MAX_OUTPUT_TOKENS,
@@ -97,13 +116,14 @@ export async function writeSummary(
 ): Promise<StorySummaryResult> {
   const result: StorySummaryResult = { through, text: null, dropped: null, rewritten: false };
   if (!chapter.trim()) return result;
-  const summary = await askForJson(ctx, summariesRequest(chapter, previous), readSummaryAnswer);
+  const lexicon = later.lexicon ?? ENGLISH_STORY_LEXICON;
+  const summary = await askForJson(ctx, summariesRequest(chapter, previous, lexicon), readSummaryAnswer);
   if (!summary || isPlaceholder(summary, later.lexicon)) return result;
   const problem = summaryProblem(summary, later);
   if (!problem) return { ...result, text: summary };
 
   result.rewritten = true;
-  const reply = await ctx.complete(summariesRewriteRequest(summary, problem.detail));
+  const reply = await ctx.complete(summariesRewriteRequest(summary, problem.detail, lexicon));
   const parsed = parseJsonReply(reply.text);
   const rewritten = parsed ? readSummaryAnswer(parsed) : null;
   const usable = rewritten && !isPlaceholder(rewritten, later.lexicon) ? rewritten : null;
@@ -146,8 +166,9 @@ export function summariesAiStep(): AiStep<StoryGuideSubject> {
     units: (ctx) => linesUnits(textResult(ctx)).units.map((unit) => ({ id: unit.id })),
     fingerprint: (ctx, unit) => {
       const { chapter, previous } = prepare(ctx, unit.id);
-      const request = summariesRequest(chapter, previous);
-      return hashOf('summaries', unit.id, request.system, request.user, SUMMARIES_REWRITE_SYSTEM, SUMMARIES_SCHEMA);
+      const lexicon = storyLexicon(ctx.subject.text.language);
+      const request = summariesRequest(chapter, previous, lexicon);
+      return hashOf('summaries', unit.id, request.system, request.user, summariesRewriteSystem(lexicon), SUMMARIES_SCHEMA);
     },
     async run(ctx, unit) {
       const { unit: summaryUnit, text, chapter, previous } = prepare(ctx, unit.id);

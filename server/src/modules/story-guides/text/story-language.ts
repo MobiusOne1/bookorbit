@@ -143,3 +143,24 @@ export function storyLanguage(metadata: readonly string[], sections: readonly st
   }
   return labelled;
 }
+
+/** Fewest words a text the model wrote needs before its language is judged. */
+const MIN_WRITTEN_WORDS = 12;
+/** English common words must make up this share of it, and twice the share of the book language's own. */
+const ENGLISH_WRITTEN_SHARE = 0.15;
+
+/**
+ * Whether a summary or profile the model wrote reads as English although the book is in another
+ * language the detector knows. A small model sometimes answers in the language of the prompt.
+ */
+export function readsAsEnglish(text: string, language: string | null | undefined): boolean {
+  if (!language || language === 'en' || !COMMON_WORDS[language]) return false;
+  const words = text.toLowerCase().match(/[\p{L}']+/gu) ?? [];
+  if (words.length < MIN_WRITTEN_WORDS) return false;
+  const shareOf = (code: string) => {
+    const set = new Set(COMMON_WORDS[code]);
+    return words.filter((word) => set.has(word)).length / words.length;
+  };
+  const english = shareOf('en');
+  return english >= ENGLISH_WRITTEN_SHARE && english > 2 * shareOf(language);
+}
