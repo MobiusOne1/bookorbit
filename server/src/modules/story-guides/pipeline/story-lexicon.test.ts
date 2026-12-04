@@ -321,6 +321,7 @@ describe('German names', () => {
     const request = namesRequest({ title: 'Effi Briest', authors: [] }, 'Effi lachte.', de);
     expect(request.system.startsWith(NAMES_SYSTEM)).toBe(true);
     expect(request.system).toContain('Annas Zimmer');
+    expect(request.system).toContain('when English would capitalise it too');
     expect(namesRequest({ title: 'X', authors: [] }, 'Jeff drove.').system).toBe(NAMES_SYSTEM);
   });
 });

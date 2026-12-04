@@ -335,7 +335,9 @@ export const GERMAN_STORY_LEXICON: StoryLexicon = {
     'The chapter is in German. German marks a possessive with a bare "s": in "Annas Zimmer" or "Pauls Vater" the name is Anna or ' +
     'Paul, so write down Anna or Paul, never "Annas", "Pauls" or the whole phrase, and never as an alias. German capitalises every ' +
     'noun, so a capitalised word such as "Zimmer", "Augen", "Vater" or "Wohnung" is not a name, and neither is a phrase that joins ' +
-    'a name to one ("Pauls Wohnung"). A preposition before a name ("In Berlin") is not part of it.',
+    'a name to one ("Pauls Wohnung"). Treat a word as a name only when English would capitalise it too: a sport, school subject, ' +
+    'meal, career or contract ("Eishockey", "Kunstgeschichte", "Blumenkohl", "NHL-Karriere", "All-Star-Spiel", "Harvard-Abschluss") ' +
+    'is not one. A preposition before a name ("In Berlin") is not part of it.',
   // German dialogue opens with „ or », and closes with “ or «.
   sentenceStart: /(?:^|[.!?…]["”“’«»‹›]?\s+|["„“»«‹›]\s*)\n?$/u,
   lowerWord: new RegExp(`(?<!${WORD_CHAR})\\p{Ll}[\\p{L}\\p{N}_’'-]*`, 'gu'),
