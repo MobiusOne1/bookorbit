@@ -98,9 +98,7 @@ function afterDeterminer(run: string, before: string, determiners: ReadonlySet<s
 function withoutPossessives(source: RawNameEntry, text: string, lexicon: StoryLexicon): RawNameEntry {
   const determiners = lexicon.determiners ?? new Set<string>();
   const plural = (name: string) =>
-    [...text.matchAll(new RegExp(`(\\p{L}+)\\s+${escapeRegExp(name)}(?!\\p{L})`, 'gu'))].some((match) =>
-      determiners.has(match[1].toLowerCase()),
-    );
+    [...text.matchAll(new RegExp(`(\\p{L}+)\\s+${escapeRegExp(name)}(?!\\p{L})`, 'gu'))].some((match) => determiners.has(match[1].toLowerCase()));
   const inText = (name: string) => new RegExp(`(?<!\\p{L})${escapeRegExp(name)}(?!\\p{L})`, 'u').test(text);
   const base = (name: string) => (name.length >= 4 && name.endsWith('s') && !plural(name) ? name.slice(0, -1) : null);
   const own = new Set([source.name, ...source.aliases]);

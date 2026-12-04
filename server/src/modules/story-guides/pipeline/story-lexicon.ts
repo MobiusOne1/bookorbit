@@ -275,9 +275,7 @@ const DE_NAME_PREFIX_WORDS = words(
     'minister ministerin kanzler kanzlerin direktor direktorin lehrer lehrerin arzt ärztin notar anwalt anwältin ' +
     'kaplan abt äbtissin mein meine unser unsere kleine kleiner',
 );
-const DE_HONORIFIC_ONLY = words(
-  'majestät hoheit exzellenz durchlaucht eminenz heiligkeit gnaden euer eure ihre seine hochwürden wache wachen',
-);
+const DE_HONORIFIC_ONLY = words('majestät hoheit exzellenz durchlaucht eminenz heiligkeit gnaden euer eure ihre seine hochwürden wache wachen');
 const DE_HONORIFICS = words('herr herrn frau fräulein frl hr fr dr doktor prof professor professorin onkel tante');
 const DE_FAMILY_AND_ROLE_WORDS = words(
   'vater mutter papa mama vati mutti oma opa omi opi großmutter großvater onkel tante sohn tochter bruder schwester ' +

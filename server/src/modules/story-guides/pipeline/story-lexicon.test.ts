@@ -282,10 +282,8 @@ describe('story lexicon', () => {
 });
 
 describe('German summaries and profiles', () => {
-  const english =
-    'Paul works as a waiter at the harbour cafe and still lives with his parents, while he dreams of a career at sea.';
-  const german =
-    'Paul arbeitet als Kellner im Hafencafé und wohnt noch bei seinen Eltern, während er von einer Laufbahn auf See träumt.';
+  const english = 'Paul works as a waiter at the harbour cafe and still lives with his parents, while he dreams of a career at sea.';
+  const german = 'Paul arbeitet als Kellner im Hafencafé und wohnt noch bei seinen Eltern, während er von einer Laufbahn auf See träumt.';
   const names: LineNames = { later: [], visible: [], lexicon: de };
 
   it('asks for German in the prompts and the rewrites', () => {
@@ -329,7 +327,7 @@ describe('German names', () => {
 describe('German possessives in names', () => {
   const entry = (name: string, aliases: string[] = []): RawNameEntry => ({ name, aliases, kind: 'character', what: '' });
 
-  it('drops the possessive forms of an entry\'s own names', () => {
+  it("drops the possessive forms of an entry's own names", () => {
     const text = 'Lukas Brandt sah sie an. Brandts Hund bellte. Lukas Brandts Wagen stand vor dem Haus.';
     const [checked] = validateEntries([entry('Brandt', ['Brandts', 'Lukas Brandts', 'Lukas Brandt'])], text, de);
     expect(checked.aliases).toEqual(['Lukas Brandt']);
